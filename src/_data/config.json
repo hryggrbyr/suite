@@ -1,0 +1,25 @@
+{
+  "title": "Suite Apps",
+  "description": "Personal productivity suite of applications",
+  "url": "https://yourusername.github.io/suite",
+  "author": "Your Name",
+  "github": "https://github.com/yourusername/suite",
+  "apps": {
+    "notes": {
+      "name": "Notes",
+      "color": "#2563eb"
+    },
+    "todo": {
+      "name": "To-Do",
+      "color": "#16a34a"
+    },
+    "media": {
+      "name": "Media Tracker",
+      "color": "#dc2626"
+    },
+    "habits": {
+      "name": "Habit Tracker",
+      "color": "#d97706"
+    }
+  }
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if title %}{{ title }}{% else %}{{ config.title }}{% endif %}</title>
+
+    <!-- Manifest and PWA -->
+    <link rel="manifest" href="{{ page.url | url }}manifest.json">
+    <meta name="theme-color" content="{{ appColor }}">
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="/assets/css/global.css">
+
+    <!-- Icons -->
+    <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+</head>
+<body>
+    <header>
+        <div class="container">
+            {% if app != 'home' %}
+                <h1 class="app-title">{{ config.apps[app].name }}</h1>
+            {% else %}
+                <h1 class="app-title">{{ config.title }}</h1>
+            {% endif %}
+            <nav class="nav-links">
+                <a href="/">Home</a>
+                <a href="/notes/">Notes</a>
+                <a href="/todo/">To-Do</a>
+                <a href="/media/">Media</a>
+                <a href="/habits/">Habits</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        {{ content | safe }}
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Suite Apps</p>
+        </div>
+    </footer>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('{{ page.url | url }}sw.js').catch(() => {
+                    // Service worker registration failed, that's ok
+                });
+            });
+        }
+    </script>
+
+    <!-- JavaScript -->
+    <script src="/assets/js/main.js"></script>
+</body>
+</html>

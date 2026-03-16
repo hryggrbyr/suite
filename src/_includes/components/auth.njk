@@ -1,0 +1,339 @@
+---
+layout: null
+---
+{# Authentication Component #}
+
+<div id="auth-overlay" class="auth-overlay">
+    <div class="auth-container">
+        <div class="auth-header">
+            <h2 class="auth-title">GitHub Authentication</h2>
+            <p class="auth-description">Please enter your GitHub Personal Access Token to continue</p>
+        </div>
+
+        <form id="auth-form" class="auth-form">
+            <div class="form-group">
+                <label for="pat-input" class="form-label">Personal Access Token</label>
+                <input
+                    type="password"
+                    id="pat-input"
+                    class="form-input"
+                    placeholder="ghp_xxxxxxxxxxxx"
+                    autocomplete="off"
+                    required
+                >
+                <small class="form-hint">
+                    Token needs <code>repo</code> scope for data persistence
+                </small>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" id="auth-submit" class="btn btn-primary">
+                    Login
+                </button>
+            </div>
+
+            <p id="auth-error" class="auth-error" role="alert"></p>
+        </form>
+
+        <div class="auth-info">
+            <h3>Token Requirements</h3>
+            <ul class="auth-requirements">
+                <li><code>repo</code></code> - Full control of private repositories</li>
+                <li><code>user</code> - Access user profile data</li>
+            </ul>
+            <a href="https://github.com/settings/tokens" target="_blank" class="auth-link">
+                Create a new token →
+            </a>
+        </div>
+    </div>
+</div>
+
+<div id="app-content" class="app-content hidden">
+    <div class="auth-status">
+        <div class="user-badge">
+            <span class="user-avatar" id="user-avatar"></span>
+            <span class="user-name" id="user-name"></span>
+        </div>
+        <button id="logout-btn" class="btn btn-secondary">
+            Logout
+        </button>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    // Configuration
+    const STORAGE_KEY = 'gh_pat';
+    const GITHUB_API_URL = 'https://api.github.com/user';
+
+    // DOM Elements
+    const authOverlay = document.getElementById('auth-overlay');
+    const appContent = document.getElementById('app-content');
+    const authForm = document.getElementById('auth-form');
+    const patInput = document.getElementById('pat-input');
+    const authError = document.getElementById('auth-error');
+    const authSubmit = document.getElementById('auth-submit');
+    const logoutBtn = document.getElementById('logout-btn');
+    const userName = document.getElementById('user-name');
+    const userAvatar = document.getElementById('user-avatar');
+
+    // Initialize authentication
+    async function init() {
+        const token = sessionStorage.getItem(STORAGE_KEY);
+
+        if (token) {
+            const isValid = await validateToken(token);
+            if (isValid) {
+                showApp(isValid);
+                return;
+            }
+            showLogin('Token invalid or expired. Please login again.');
+        } else {
+            showLogin();
+        }
+    }
+
+    // Validate token with GitHub API
+    async function validateToken(token) {
+        try {
+            const response = await fetch(GITHUB_API_URL, {
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Accept': 'application/vnd.github.v3+json'
+                }
+            });
+
+            if (response.ok) {
+                return await response.json();
+            }
+            return false;
+        } catch (err) {
+            console.error('Token validation failed:', err);
+            return false;
+        }
+    }
+
+    // Handle authentication form submission
+    async function handleAuth(event) {
+        event.preventDefault();
+
+        const token = patInput.value.trim();
+        authError.textContent = '';
+        authSubmit.disabled = true;
+        authSubmit.textContent = 'Validating...';
+
+        const userData = await validateToken(token);
+
+        if (userData) {
+            sessionStorage.setItem(STORAGE_KEY, token);
+            showApp(userData);
+        } else {
+            authError.textContent = 'Invalid Token. Please ensure it has "repo" or "user" scopes.';
+            authSubmit.disabled = false;
+            authSubmit.textContent = 'Login';
+        }
+    }
+
+    // Show authenticated app content
+    function showApp(user) {
+        authOverlay.classList.add('hidden');
+        authOverlay.style.display = 'none';
+        appContent.classList.remove('hidden');
+
+        if (user.login) {
+            userName.textContent = user.login;
+        }
+
+        if (user.avatar_url) {
+            userAvatar.src = user.avatar_url;
+        }
+
+        // Dispatch custom event for other components
+        window.dispatchEvent(new CustomEvent('auth:authenticated', {
+            detail: { user: user }
+        }));
+    }
+
+    // Show login form
+    function showLogin(msg = '') {
+        authOverlay.classList.remove('hidden');
+        authOverlay.style.display = 'block';
+        appContent.classList.add('hidden');
+
+        if (msg) {
+            authError.textContent = msg;
+        }
+    }
+
+    // Handle logout
+    function handleLogout() {
+        sessionStorage.removeItem(STORAGE_KEY);
+        window.dispatchEvent(new CustomEvent('auth:loggedout'));
+        showLogin('Logged out successfully.');
+    }
+
+    // Event Listeners
+    authForm.addEventListener('submit', handleAuth);
+    logoutBtn.addEventListener('click', handleLogout);
+
+    // Initialize on DOM ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+</script>
+
+<style></style>
+.auth-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--color-background, #ffffff);
+    padding: 20px;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-overlay.hidden {
+    display: none;
+}
+
+.auth-container {
+    max-width: 400px;
+    width: 100%;
+}
+
+.auth-header {
+    text-align: center;
+    margin-bottom: 24px;
+}
+
+.auth-title {
+    font-size: 1.5rem;
+    margin-bottom: 8px;
+    color: var(--color-text, #1f2937);
+}
+
+.auth-description {
+    color: var(--color-text, #6b7280);
+    font-size: 0.9rem;
+}
+
+.auth-form {
+    margin-bottom: 24px;
+}
+
+.form-hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: var(--color-text, #6b7280);
+}
+
+.form-hint code {
+    background: var(--color-background, #f3f4f6);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--font-family, 'Courier Prime Code', monospace);
+}
+
+.auth-error {
+    color: #dc2626;
+    font-size: 0.875rem;
+    margin-top: 12px;
+    text-align: center;
+}
+
+.auth-info {
+    border-top: 1px solid var(--color-border, #e5e7eb);
+    padding-top: 20px;
+}
+
+.auth-info h3 {
+    font-size: 0.875rem;
+    margin-bottom: 12px;
+    color: var(--color-text, #1f2937);
+}
+
+.auth-requirements {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 12px 0;
+    font-size: 0.8rem;
+}
+
+.auth-requirements li {
+    margin-bottom: 4px;
+    color: var(--color-text, #6b7280);
+}
+
+.auth-requirements code {
+    background: var(--color-background, #f3f4f6);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--font-family, 'Courier Prime Code', monospace);
+}
+
+.auth-link {
+    display: inline-block;
+    color: var(--color-button, #3b82f6);
+    font-size: 0.8rem;
+    text-decoration: none;
+}
+
+.auth-link:hover {
+    text-decoration: underline;
+}
+
+.app-content {
+    display: none;
+}
+
+.app-content:not(.hidden) {
+    display: block;
+}
+
+.auth-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--color-background, #ffffff);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 8px;
+}
+
+.user-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.user-name {
+    font-weight: 500;
+    color: var(--color-text, #1f2937);
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+    .auth-overlay {
+        padding: 16px;
+    }
+
+    .auth-title {
+        font-size: 1.25rem;
+    }
+}
+</style>
