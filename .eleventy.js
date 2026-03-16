@@ -37,6 +37,7 @@ export default function (eleventyConfig) {
       output: "_site",
       includes: "_includes",
       data: "_data",
+      layoutDir: "_includes/layouts",
     },
     templateFormats: ["njk", "md", "html", "liquid"],
     htmlTemplateEngine: "njk",

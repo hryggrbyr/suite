@@ -1,61 +1,65 @@
 // suite/src/notes/sw.js
 // Service Worker for Notes PWA
 
-const CACHE_NAME = 'notes-app-v1';
-const STATIC_CACHE = 'notes-static-v1';
-const DYNAMIC_CACHE = 'notes-dynamic-v1';
+const CACHE_NAME = "notes-app-v1";
+const STATIC_CACHE = "notes-static-v1";
+const DYNAMIC_CACHE = "notes-dynamic-v1";
 
 // Notes app scope
-const APP_SCOPE = '/notes/';
+const APP_SCOPE = "/notes/";
 
 // Static assets to cache
 const STATIC_ASSETS = [
-  '/',
-  '/notes/',
-  '/notes/index.html',
-  '/notes/create.html',
-  '/notes/edit.html',
-  '/assets/css/global.css',
-  '/assets/js/main.js',
-  '/assets/icons/icon-192.png',
-  '/assets/icons/icon-512.png',
-  '/favicon.ico'
+  "/",
+  "/notes/",
+  "/notes/index.html",
+  "/notes/create.html",
+  "/notes/edit.html",
+  "/assets/css/global.css",
+  "/assets/js/main.js",
+  "/assets/icons/icon-192.png",
+  "/assets/icons/icon-512.png",
+  "/favicon.ico",
 ];
 
 // Install event - cache static assets
-self.addEventListener('install', (event) => {
-  console.log('[Notes SW] Installing...');
+self.addEventListener("install", (event) => {
+  console.log("[Notes SW] Installing...");
   event.waitUntil(
-    caches.open(STATIC_CACHE)
+    caches
+      .open(STATIC_CACHE)
       .then((cache) => {
-        console.log('[Notes SW] Caching static assets');
+        console.log("[Notes SW] Caching static assets");
         return cache.addAll(STATIC_ASSETS);
       })
-      .then(() => self.skipWaiting())
+      .then(() => self.skipWaiting()),
   );
 });
 
 // Activate event - clean old caches
-self.addEventListener('activate', (event) => {
-  console.log('[Notes SW] Activating...');
+self.addEventListener("activate", (event) => {
+  console.log("[Notes SW] Activating...");
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name !== STATIC_CACHE && name !== DYNAMIC_CACHE)
-          .map((name) => caches.delete(name))
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((cacheNames) => {
+        return Promise.all(
+          cacheNames
+            .filter((name) => name !== STATIC_CACHE && name !== DYNAMIC_CACHE)
+            .map((name) => caches.delete(name)),
+        );
+      })
+      .then(() => self.clients.claim()),
   );
 });
 
 // Fetch event - handle requests
-self.addEventListener('fetch', (event) => {
+self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
   // Skip non-GET requests
-  if (request.method !== 'GET') {
+  if (request.method !== "GET") {
     return;
   }
 
@@ -65,13 +69,13 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Handle static assets - cache-first
-  if (STATIC_ASSETS.some(asset => url.pathname.includes(asset))) {
+  if (STATIC_ASSETS.some((asset) => url.pathname.includes(asset))) {
     event.respondWith(cacheFirst(request, STATIC_CACHE));
     return;
   }
 
   // Handle API requests - network-first with cache fallback
-  if (url.pathname.includes('api.github.com')) {
+  if (url.pathname.includes("api.github.com")) {
     event.respondWith(networkFirstWithCache(request, DYNAMIC_CACHE));
     return;
   }
@@ -95,7 +99,7 @@ async function cacheFirst(request, cacheName) {
     }
     return networkResponse;
   } catch (error) {
-    return new Response('Offline', { status: 503 });
+    return new Response("Offline", { status: 503 });
   }
 }
 
@@ -104,14 +108,14 @@ async function networkFirstWithCache(request, cacheName) {
   const cachedResponse = await caches.match(request);
 
   const fetchPromise = fetch(request)
-    .then((networkResponse) => {
+    .then(async (networkResponse) => {
       if (networkResponse.ok) {
         const cache = await caches.open(cacheName);
         cache.put(request, networkResponse.clone());
       }
       return networkResponse;
     })
-    .catch(() => cachedResponse || new Response('Offline', { status: 503 }));
+    .catch(() => cachedResponse || new Response("Offline", { status: 503 }));
 
   if (cachedResponse) {
     return fetchPromise.catch(() => cachedResponse);
@@ -135,8 +139,8 @@ async function networkFirst(request) {
 }
 
 // Handle messages from clients
-self.addEventListener('message', (event) => {
-  if (event.data === 'skipWaiting') {
+self.addEventListener("message", (event) => {
+  if (event.data === "skipWaiting") {
     self.skipWaiting();
   }
 });

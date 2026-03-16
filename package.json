@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "description": "Monorepo of four independently installable Progressive Web Apps for personal productivity",
   "scripts": {
+    "dev": "eleventy --serve --port=8080",
+    "serve": "eleventy --serve --port=8080",
+    "watch": "eleventy --watch",
     "build": "eleventy",
-    "serve": "eleventy --serve",
-    "clean": "rm -rf _site"
+    "clean": "rm -rf _site",
+    "start": "eleventy --serve --port=8080"
   },
   "keywords": [
     "11ty",

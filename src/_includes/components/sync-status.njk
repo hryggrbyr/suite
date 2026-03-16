@@ -1,0 +1,414 @@
+---
+layout: null
+---
+{# Sync Status Component #}
+
+<div id="sync-status" class="sync-status" aria-live="polite">
+    <button id="sync-btn" class="sync-btn" aria-label="Sync status">
+        <span class="sync-icon">
+            <svg class="sync-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <svg class="sync-icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="2" x2="12" y2="6"></line>
+                <line x1="12" y1="18" x2="12" y2="22"></line>
+                <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+                <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+                <line x1="2" y1="12" x2="6" y2="12"></line>
+                <line x1="18" y1="12" x2="22" y2="12"></line>
+                <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
+                <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
+            </svg>
+            <svg class="sync-icon-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="6"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+            </svg>
+            <svg class="sync-icon-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="15" y1="9" x2="9" y2="15"></line>
+                <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+        </span>
+        <span class="sync-text"></span>
+    </button>
+
+    <div id="sync-tooltip" class="sync-tooltip">
+        <div class="sync-tooltip-header">
+            <span class="sync-tooltip-title">Sync Status</span>
+            <button class="sync-tooltip-close" aria-label="Close tooltip">&times;</button>
+        </div>
+        <div class="sync-tooltip-body">
+            <div class="sync-tooltip-row">
+                <span class="sync-tooltip-label">Last synced:</span>
+                <span class="sync-tooltip-value" id="last-sync-time">Never</span>
+            </div>
+            <div class="sync-tooltip-row">
+                <span class="sync-tooltip-label">Status:</span>
+                <span class="sync-tooltip-value" id="sync-tooltip-status">Idle</span>
+            </div>
+            <div class="sync-tooltip-row" id="debounce-row" style="display: none;">
+                <span class="sync-tooltip-label">Auto-sync in:</span>
+                <span class="sync-tooltip-value" id="debounce-timer">0s</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.sync-status {
+    position: fixed;
+    bottom: 80px;
+    right: 20px;
+    z-index: 999;
+}
+
+@media (max-width: 768px) {
+    .sync-status {
+        bottom: 70px;
+        right: 15px;
+    }
+}
+
+.sync-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: var(--color-background, #ffffff);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    cursor: pointer;
+    font-family: var(--font-family, 'Courier Prime Code', monospace);
+    font-size: 0.875rem;
+    color: var(--color-text, #1f2937);
+    transition: all 0.2s ease;
+}
+
+.sync-btn:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+}
+
+.sync-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.sync-icon {
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sync-icon-check,
+.sync-icon-spinner,
+.sync-icon-pulse,
+.sync-icon-error {
+    display: none;
+}
+
+.sync-icon-check {
+    color: #16a34a;
+}
+
+.sync-icon-spinner {
+    animation: spin 1s linear infinite;
+    color: #3b82f6;
+}
+
+.sync-icon-pulse {
+    color: #d97706;
+}
+
+.sync-icon-error {
+    color: #dc2626;
+}
+
+.sync-text {
+    font-weight: 500;
+}
+
+/* Status States */
+.sync-status[data-status="idle"] .sync-icon-check {
+    display: block;
+}
+
+.sync-status[data-status="pending"] .sync-icon-pulse {
+    display: block;
+}
+
+.sync-status[data-status="syncing"] .sync-icon-spinner {
+    display: block;
+}
+
+.sync-status[data-status="building"] .sync-icon-spinner {
+    display: block;
+}
+
+.sync-status[data-status="success"] .sync-icon-check {
+    display: block;
+}
+
+.sync-status[data-status="error"] .sync-icon-error {
+    display: block;
+}
+
+/* Text States */
+.sync-status[data-status="idle"] .sync-text::after {
+    content: ' Saved';
+}
+
+.sync-status[data-status="pending"] .sync-text::after {
+    content: ' Unsaved';
+}
+
+.sync-status[data-status="syncing"] .sync-text::after {
+    content: ' Pushing...';
+}
+
+.sync-status[data-status="building"] .sync-text::after {
+    content: ' Building...';
+}
+
+.sync-status[data-status="success"] .sync-text::after {
+    content: ' Live!';
+}
+
+.sync-status[data-status="error"] .sync-text::after {
+    content: ' Retry';
+}
+
+/* Tooltip */
+.sync-tooltip {
+    position: absolute;
+    bottom: 100%;
+    right: 0;
+    width: 280px;
+    background: var(--color-background, #ffffff);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all 0.2s ease;
+    margin-bottom: 8px;
+}
+
+.sync-status:hover .sync-tooltip,
+.sync-tooltip:hover {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.sync-tooltip-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border, #e5e7eb);
+}
+
+.sync-tooltip-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--color-text, #1f2937);
+}
+
+.sync-tooltip-close {
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    cursor: pointer;
+    color: var(--color-text, #6b7280);
+    padding: 0;
+    line-height: 1;
+}
+
+.sync-tooltip-close:hover {
+    color: var(--color-text, #1f2937);
+}
+
+.sync-tooltip-body {
+    padding: 12px 16px;
+}
+
+.sync-tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    font-size: 0.8rem;
+}
+
+.sync-tooltip-label {
+    color: var(--color-text, #6b7280);
+}
+
+.sync-tooltip-value {
+    font-weight: 500;
+    color: var(--color-text, #1f2937);
+}
+
+/* Animations */
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.sync-icon-pulse circle {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+    .sync-status {
+        bottom: 70px;
+        right: 10px;
+        left: 10px;
+    }
+
+    .sync-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .sync-tooltip {
+        width: calc(100% - 20px);
+        right: auto;
+    }
+}
+</style>
+
+<script>
+(function() {
+    'use strict';
+
+    // DOM Elements
+    const syncStatus = document.getElementById('sync-status');
+    const syncBtn = document.getElementById('sync-btn');
+    const syncTooltip = document.getElementById('sync-tooltip');
+    const lastSyncTimeEl = document.getElementById('last-sync-time');
+    const tooltipStatusEl = document.getElementById('sync-tooltip-status');
+    const debounceRow = document.getElementById('debounce-row');
+    const debounceTimerEl = document.getElementById('debounce-timer');
+
+    // State
+    let debounceTimer = null;
+
+    /**
+     * Update sync status display
+     * @param {object} status - Status object from SyncEngine
+     */
+    function updateDisplay(status) {
+        const { status: syncStatusValue, lastSyncTime, pending, config } = status;
+
+        // Update data attribute for CSS
+        syncStatus.setAttribute('data-status', syncStatusValue);
+
+        // Update tooltip status
+        tooltipStatusEl.textContent = syncStatusValue.charAt(0).toUpperCase() + syncStatusValue.slice(1);
+
+        // Update last sync time
+        if (lastSyncTime) {
+            const date = new Date(lastSyncTime);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+
+            if (diffMins < 1) {
+                lastSyncTimeEl.textContent = 'Just now';
+            } else if (diffMins < 60) {
+                lastSyncTimeEl.textContent = `${diffMins}m ago`;
+            } else {
+                lastSyncTimeEl.textContent = date.toLocaleTimeString();
+            }
+        } else {
+            lastSyncTimeEl.textContent = 'Never';
+        }
+
+        // Update debounce timer
+        if (syncStatusValue === 'pending' && config) {
+            const remaining = config.debounceMs - (Date.now() - debounceTimer._startTime);
+            const remainingSecs = Math.ceil(remaining / 1000);
+
+            if (remainingSecs > 0) {
+                debounceRow.style.display = 'flex';
+                debounceTimerEl.textContent = `${remainingSecs}s`;
+            } else {
+                debounceRow.style.display = 'none';
+            }
+        } else {
+            debounceRow.style.display = 'none';
+        }
+
+        // Update button disabled state
+        syncBtn.disabled = syncStatusValue === 'syncing' || syncStatusValue === 'building';
+    }
+
+    /**
+     * Handle manual sync button click
+     */
+    function handleSyncClick() {
+        if (SyncEngine.isSyncing()) {
+            return;
+        }
+
+        SyncEngine.flush();
+    }
+
+    /**
+     * Handle data change event
+     * @param {CustomEvent} event - Data change event
+     */
+    function handleDataChange(event) {
+        // Clear existing debounce timer
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+        }
+
+        // Store timer reference for display
+        debounceTimer = setTimeout(() => {
+            SyncEngine.flush();
+        }, 30000);
+
+        debounceTimer._startTime = Date.now();
+    }
+
+    // Event Listeners
+    syncBtn.addEventListener('click', handleSyncClick);
+    window.addEventListener('data:changed', handleDataChange);
+
+    // Listen for sync status changes
+    SyncEngine.onStatusChange(updateDisplay);
+
+    // Initialize display
+    updateDisplay(SyncEngine.getStatus());
+
+    // Expose for external use
+    window.SyncStatusComponent = {
+        updateDisplay,
+        handleSyncClick,
+        getButton: () => syncBtn
+    };
+})();
+</script>
